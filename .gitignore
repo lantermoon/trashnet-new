@@ -50,7 +50,7 @@ checkpoints/
 # Data files (too large for GitHub)
 data/dataset-resized/
 data/dataset-original/
-*.zip
+# *.zip  # Allow compressed dataset and checkpoints
 
 # Generated images
 *.png
