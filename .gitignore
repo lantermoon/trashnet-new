@@ -38,4 +38,19 @@ luac.out
 *.x86_64
 *.hex
 
-*.pyc
+*.pyc"checkpoints/" 
+"*.pt" 
+"*.pth" 
+"data/dataset-resized/" 
+"data/dataset-original/" 
+"*.zip" 
+"__pycache__/" 
+"*.png" 
+"checkpoints/" 
+"*.pt" 
+"*.pth" 
+"data/dataset-resized/" 
+"data/dataset-original/" 
+"*.zip" 
+"__pycache__/" 
+"*.png" 

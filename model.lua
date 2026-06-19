@@ -3,13 +3,35 @@ local utils = require "utils"
 -- Convenience layers
 function convRelu(model, inputLayers, hiddenLayers, cnnKernel, cnnStride, cnnPad)
   model:add(nn.SpatialConvolution(inputLayers, hiddenLayers, cnnKernel, cnnKernel, cnnStride, cnnStride, cnnPad, cnnPad))
+  model:add(nn.SpatialBatchNormalization(hiddenLayers))
   model:add(nn.ReLU())
 end
 
 function convReluPool(model, inputLayers, hiddenLayers, cnnKernel, cnnStride, cnnPad, poolKernel, poolStride, poolPad)
   model:add(nn.SpatialConvolution(inputLayers, hiddenLayers, cnnKernel, cnnKernel, cnnStride, cnnStride, cnnPad, cnnPad))
+  model:add(nn.SpatialBatchNormalization(hiddenLayers))
   model:add(nn.ReLU())
   model:add(nn.SpatialMaxPooling(poolKernel, poolKernel, poolStride, poolStride, poolPad, poolPad))
+end
+
+function residualBlock(model, inputChannels, outputChannels, stride)
+  local block = nn.Sequential()
+  block:add(nn.SpatialConvolution(inputChannels, outputChannels, 3, 3, stride, stride, 1, 1))
+  block:add(nn.SpatialBatchNormalization(outputChannels))
+  block:add(nn.ReLU())
+  block:add(nn.SpatialConvolution(outputChannels, outputChannels, 3, 3, 1, 1, 1, 1))
+  block:add(nn.SpatialBatchNormalization(outputChannels))
+
+  if stride ~= 1 or inputChannels ~= outputChannels then
+    local shortcut = nn.Sequential()
+    shortcut:add(nn.SpatialConvolution(inputChannels, outputChannels, 1, 1, stride, stride, 0, 0))
+    shortcut:add(nn.SpatialBatchNormalization(outputChannels))
+    block = nn.ConcatTable():add(block):add(shortcut)
+    block = nn.Sequential():add(block):add(nn.CAddTable(true))
+  end
+
+  model:add(block)
+  model:add(nn.ReLU())
 end
 
 function model(kwargs)
@@ -75,6 +97,47 @@ function model(kwargs)
   model:add(nn.Linear(cnn.fc6Channels, cnn.fc7Channels))
   model:add(nn.Threshold(0, 1e-6))
   model:add(nn.Linear(cnn.fc7Channels, numClasses))
+  model:add(nn.LogSoftMax())
+
+  return model
+end
+
+-- 改进的残差网络模型
+-- 核心改进：
+-- 1. Batch Normalization: 加速训练收敛，提升稳定性
+-- 2. 残差连接: 缓解梯度消失，支持更深网络
+-- 3. Global Average Pooling: 减少过拟合，替代全连接层
+function improvedModel(kwargs)
+  assert(kwargs ~= nil)
+
+  local numClasses = utils.getKwarg(kwargs, "numClasses")
+  local numChannels = utils.getKwarg(kwargs, "numChannels")
+  local scale = utils.getKwarg(kwargs, "scale") or 1.0
+
+  local model = nn.Sequential()
+
+  -- Initial conv layer with BN
+  model:add(nn.SpatialConvolution(numChannels, 64, 7, 7, 2, 2, 3, 3))
+  model:add(nn.SpatialBatchNormalization(64))
+  model:add(nn.ReLU())
+  model:add(nn.SpatialMaxPooling(3, 3, 2, 2, 0, 0))
+
+  -- Residual Stage 1: 64 -> 128 channels, 2 blocks
+  residualBlock(model, 64, math.floor(128 * scale), 1)
+  residualBlock(model, math.floor(128 * scale), math.floor(128 * scale), 1)
+
+  -- Residual Stage 2: 128 -> 256 channels, 2 blocks, downsample
+  residualBlock(model, math.floor(128 * scale), math.floor(256 * scale), 2)
+  residualBlock(model, math.floor(256 * scale), math.floor(256 * scale), 1)
+
+  -- Residual Stage 3: 256 -> 512 channels, 2 blocks, downsample
+  residualBlock(model, math.floor(256 * scale), math.floor(512 * scale), 2)
+  residualBlock(model, math.floor(512 * scale), math.floor(512 * scale), 1)
+
+  -- Global Average Pooling (减少参数，防止过拟合)
+  model:add(nn.SpatialAveragePooling(7, 7, 1, 1, 0, 0))
+  model:add(nn.View(math.floor(512 * scale)))
+  model:add(nn.Linear(math.floor(512 * scale), numClasses))
   model:add(nn.LogSoftMax())
 
   return model

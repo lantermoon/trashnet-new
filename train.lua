@@ -41,6 +41,7 @@ cmd:option("-checkpointName", "checkpoints/checkpoint", "checkpoint will be save
 cmd:option("-cuda", 1)
 cmd:option("-gpu", 0)
 cmd:option("-scale", 1, "proportion of filters used in the architecture")
+cmd:option("-modelType", "original", "'original' for AlexNet-style, 'improved' for ResNet-style with BN and residual connections")
 
 local opt = cmd:parse(arg)
 
@@ -80,7 +81,12 @@ local loader = DataLoader(opt)
 
 -- Initialize model and criterion
 utils.printTime("Initializing model and criterion")
-local model = model(opt):type(opt.dtype)
+if opt.modelType == "improved" then
+  model = improvedModel(opt)
+else
+  model = model(opt)
+end
+model = model:type(opt.dtype)
 if opt.weightInitializationMethod ~= "none" then
   model = require("weight-init")(model, opt.weightInitializationMethod)
 end
