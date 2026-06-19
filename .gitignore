@@ -38,19 +38,26 @@ luac.out
 *.x86_64
 *.hex
 
-*.pyc"checkpoints/" 
-"*.pt" 
-"*.pth" 
-"data/dataset-resized/" 
-"data/dataset-original/" 
-"*.zip" 
-"__pycache__/" 
-"*.png" 
-"checkpoints/" 
-"*.pt" 
-"*.pth" 
-"data/dataset-resized/" 
-"data/dataset-original/" 
-"*.zip" 
-"__pycache__/" 
-"*.png" 
+# Python
+*.pyc
+__pycache__/
+
+# Model checkpoints
+checkpoints/
+*.pt
+*.pth
+
+# Data files (too large for GitHub)
+data/dataset-resized/
+data/dataset-original/
+*.zip
+
+# Generated images
+*.png
+training_history.png
+confusion_matrix.png
+classification_report.png
+sample_predictions.png
+
+# Test report
+test_report.txt
